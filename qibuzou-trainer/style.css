@@ -383,6 +383,47 @@ input {
 }
 
 /* ==========================================================================
+   Primary Training Type Switcher: 我要喊預令 vs 我要練腳步
+   ========================================================================== */
+
+.train-type-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: #e2e8f0;
+}
+
+.train-type-btn {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.train-type-btn:hover:not(.active) {
+  color: var(--ink-primary);
+}
+
+.train-type-btn[data-train-type="command"].active {
+  background: var(--blue-600);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.train-type-btn[data-train-type="footwork"].active {
+  background: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(225, 29, 72, 0.25);
+}
+
+/* ==========================================================================
    Mode Switcher: 練習模式 vs 正式回模式
    ========================================================================== */
 
@@ -397,8 +438,8 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 9px 8px;
+  gap: 1px;
+  padding: 7px 8px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-light);
   background: var(--bg-subtle);
@@ -973,6 +1014,64 @@ input {
   }
 }
 
+/* Footwork Mode Grid Cells: Vertical Red "右抬"/"左踏" and Black "右踩" */
+.grid-row-person.is-player-row .grid-cell.has-foot-red {
+  color: var(--red-600);
+  font-weight: 900;
+}
+
+.grid-row-person.is-player-row .grid-cell.has-foot-black {
+  color: var(--ink-primary);
+  font-weight: 900;
+}
+
+.grid-row-person.is-player-row .grid-cell.has-foot-red .foot-vert,
+.grid-row-person.is-player-row .grid-cell.has-foot-black .foot-vert {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.08;
+  font-size: clamp(10.5px, 2.95vw, 13px);
+  position: relative;
+  z-index: 2;
+}
+
+.grid-row-person.is-player-row .grid-cell.has-answer.has-foot-red .foot-vert,
+.grid-row-person.is-player-row .grid-cell.has-answer.has-foot-black .foot-vert {
+  text-shadow:
+    0 0 3px #ffffff,
+    0 0 6px #ffffff,
+    0 0 2px #ffffff;
+}
+
+/* Practice Mode Footwork: "右", "併", "左" light up brightly right on their beat */
+.grid-row-person.is-player-row .grid-cell.has-foot-red.has-practice-guide.is-active-col {
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 900;
+  z-index: 6;
+  box-shadow:
+    0 0 14px rgba(225, 29, 72, 0.72),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+
+.grid-row-person.is-player-row .grid-cell.has-foot-black.has-practice-guide.is-active-col {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  font-weight: 900;
+  z-index: 6;
+  box-shadow:
+    0 0 14px rgba(234, 88, 12, 0.72),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+
+.grid-row-person.is-player-row .grid-cell.has-foot-red.has-practice-guide.is-active-col .foot-vert,
+.grid-row-person.is-player-row .grid-cell.has-foot-black.has-practice-guide.is-active-col .foot-vert {
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
+  animation: practiceBeatPop 0.22s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
 /* ==========================================================================
    Section A: Results Timeline Overlay (Baseline, Dots, Fast/Slow Bubbles, Miss)
    ========================================================================== */
@@ -1020,6 +1119,14 @@ input {
 
 .tl-dot.is-deviated {
   background: var(--red-500);
+}
+
+.tl-dot.is-wrong-foot {
+  width: 12px;
+  height: 12px;
+  background: #dc2626;
+  border: 2px solid #fef2f2;
+  box-shadow: 0 0 0 1.8px #dc2626, 0 1px 5px rgba(220, 38, 38, 0.4);
 }
 
 .tl-dot.is-miss {
@@ -1097,6 +1204,22 @@ input {
   border-top: 4px solid #ffffff;
 }
 
+/* Wrong-foot crimson speech bubble ("錯腳") */
+.tl-bubble.is-wrong-foot {
+  border-color: var(--red-600);
+  color: var(--red-600);
+  background: #fff5f5;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.2);
+}
+
+.tl-bubble.is-wrong-foot::before {
+  border-top-color: var(--red-600);
+}
+
+.tl-bubble.is-wrong-foot::after {
+  border-top-color: #fff5f5;
+}
+
 /* Vertical stem connecting elevated bubbles (tier 1 / tier 2) down to their red dot */
 .tl-stem {
   position: absolute;
@@ -1107,6 +1230,10 @@ input {
   background: var(--blue-600);
   opacity: 0.72;
   z-index: 1;
+}
+
+.tl-bubble-wrap.is-wrong-foot .tl-stem {
+  background: var(--red-600);
 }
 
 .tl-bubble-wrap.tier-0 .tl-bubble {
@@ -1146,7 +1273,8 @@ input {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   margin-top: 10px;
   padding-top: 6px;
   font-size: 12px;
@@ -1180,6 +1308,12 @@ input {
   border: 2px solid #64748b;
 }
 
+.legend-dot.dot-wrong-foot {
+  background: #dc2626;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px #dc2626;
+}
+
 /* ==========================================================================
    Bottom Play Area: Large "喊！" Button + Top-Right Orange Dashed Oval Bubble
    ========================================================================== */
@@ -1189,7 +1323,7 @@ input {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 28px 4px 8px;
+  padding: 44px 4px 8px;
 }
 
 .shout-stage {
@@ -1202,12 +1336,12 @@ input {
 /* Orange Dashed Oval Judgment Bubble (Top-Right of Button) */
 .judge-bubble {
   position: absolute;
-  top: -34px;
+  top: -46px;
   right: 4px;
   min-width: 148px;
   max-width: calc(100% - 8px);
-  min-height: 50px;
-  padding: 8px 16px;
+  min-height: 44px;
+  padding: 7px 16px;
   border: 2.5px dashed var(--orange-500);
   border-radius: 999px;
   background: #fffcf8;
@@ -1327,6 +1461,123 @@ input {
   font-size: 12px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.86);
+}
+
+/* Footwork Mode: Left Foot Button + Right Stacked Dual Foot Buttons */
+.foot-btn-group {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.foot-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.foot-btn {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.08s ease;
+  touch-action: manipulation;
+}
+
+.foot-btn:hover {
+  filter: brightness(1.04);
+}
+
+.foot-btn-left {
+  min-height: 184px;
+  padding: 20px 10px 16px;
+  border-radius: var(--radius-xl);
+  border: 2px solid var(--blue-700);
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow:
+    0 7px 0 var(--blue-800),
+    0 12px 22px rgba(37, 99, 235, 0.22);
+}
+
+.foot-btn-left.is-pressed,
+.foot-btn-left:active {
+  transform: translateY(5px);
+  box-shadow:
+    0 2px 0 var(--blue-800),
+    0 4px 10px rgba(37, 99, 235, 0.18);
+}
+
+.foot-btn-right-pull,
+.foot-btn-right-step {
+  flex: 1;
+  min-height: 87px;
+  padding: 10px 8px 9px;
+}
+
+.foot-btn-right-pull {
+  border: 2px solid #be123c;
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+  box-shadow:
+    0 6px 0 #9f1239,
+    0 8px 16px rgba(225, 29, 72, 0.22);
+}
+
+.foot-btn-right-pull.is-pressed,
+.foot-btn-right-pull:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #9f1239,
+    0 4px 8px rgba(225, 29, 72, 0.18);
+}
+
+.foot-btn-right-step {
+  border: 2px solid #c2410c;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  box-shadow:
+    0 6px 0 #9a3412,
+    0 8px 16px rgba(234, 88, 12, 0.22);
+}
+
+.foot-btn-right-step.is-pressed,
+.foot-btn-right-step:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #9a3412,
+    0 4px 8px rgba(234, 88, 12, 0.18);
+}
+
+.foot-btn-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.foot-btn-label {
+  font-size: clamp(20px, 5.6vw, 25px);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.25);
+  white-space: nowrap;
+}
+
+.foot-btn-sub {
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* ==========================================================================

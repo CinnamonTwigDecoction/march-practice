@@ -48,27 +48,55 @@
     ]
   };
 
+  // Footwork mode cues & targets per level (3 taps per level: 右抬=右腳後拉, 右踩=右腳踩地, 左踏=左腳踩地)
+  const FOOTWORK_NOTES = {
+    1: [
+      { text: '右抬', time: 1000, col: 4, color: 'red', expectedFoot: 'right-pull' },
+      { text: '右踩', time: 1500, col: 6, color: 'black', expectedFoot: 'right-step' },
+      { text: '左踏', time: 2000, col: 8, color: 'red', expectedFoot: 'left' }
+    ],
+    2: [
+      { text: '右抬', time: 2000, col: 8, color: 'red', expectedFoot: 'right-pull' },
+      { text: '右踩', time: 2500, col: 10, color: 'black', expectedFoot: 'right-step' },
+      { text: '左踏', time: 3000, col: 12, color: 'red', expectedFoot: 'left' }
+    ],
+    3: [
+      { text: '右抬', time: 3000, col: 12, color: 'red', expectedFoot: 'right-pull' },
+      { text: '右踩', time: 3500, col: 14, color: 'black', expectedFoot: 'right-step' },
+      { text: '左踏', time: 4000, col: 16, color: 'red', expectedFoot: 'left' }
+    ]
+  };
+
+  const FOOT_ACTION_LABELS = {
+    'right-pull': '右腳後拉',
+    'right-step': '右腳踩地',
+    left: '左腳踩地'
+  };
+
   const LEVELS = {
     1: {
       id: 1,
       name: '第一關',
       audioPath: 'audio/level1.mp3',
       playerPerson: 2,
-      cuePersons: [1]
+      cuePersons: [1],
+      footCuePerson: 1
     },
     2: {
       id: 2,
       name: '第二關',
       audioPath: 'audio/level2.mp3',
       playerPerson: 3,
-      cuePersons: [1, 2]
+      cuePersons: [1, 2],
+      footCuePerson: 2
     },
     3: {
       id: 3,
       name: '第三關',
       audioPath: 'audio/level3.mp3',
       playerPerson: 4,
-      cuePersons: [1, 2, 3]
+      cuePersons: [1, 2, 3],
+      footCuePerson: 3
     }
   };
 
@@ -93,6 +121,9 @@
     ],
     miss: [
       'Miss 沒關係下次抓回來 (´・ω・`)ノ'
+    ],
+    wrongFoot: [
+      '按錯腳啦！(つд⊂)'
     ]
   };
 
@@ -115,6 +146,7 @@
       3: document.getElementById('localAudioStatus3')
     },
 
+    trainTypeBtns: document.querySelectorAll('.train-type-btn'),
     modeBtns: document.querySelectorAll('.mode-btn'),
     practiceLevelTabs: document.getElementById('practiceLevelTabs'),
     levelTabs: document.querySelectorAll('.level-tab'),
@@ -133,6 +165,7 @@
     countInDisplay: document.getElementById('countInDisplay'),
     countInNums: document.querySelectorAll('.countin-num'),
     playingBanner: document.getElementById('playingBanner'),
+    playingBannerText: document.getElementById('playingBannerText'),
     resultBanner: document.getElementById('resultBanner'),
     resultTitleTag: document.getElementById('resultTitleTag'),
     resultSubtitle: document.getElementById('resultSubtitle'),
@@ -148,11 +181,16 @@
       4: document.getElementById('personRow4')
     },
     reviewLegend: document.getElementById('reviewLegend'),
+    legendWrongFoot: document.getElementById('legendWrongFoot'),
 
     playArea: document.getElementById('playArea'),
     judgeBubble: document.getElementById('judgeBubble'),
     judgeBubbleText: document.getElementById('judgeBubbleText'),
     shoutBtn: document.getElementById('shoutBtn'),
+    footBtnGroup: document.getElementById('footBtnGroup'),
+    leftFootBtn: document.getElementById('leftFootBtn'),
+    rightPullBtn: document.getElementById('rightPullBtn'),
+    rightStepBtn: document.getElementById('rightStepBtn'),
 
     resultArea: document.getElementById('resultArea'),
     praiseCard: document.getElementById('praiseCard'),
@@ -174,9 +212,10 @@
      ========================================================================== */
 
   const state = {
-    mode: 'practice', // 'practice' | 'official'
+    trainType: 'command', // 'command' (我要喊預令) | 'footwork' (我要練腳步)
+    mode: 'practice',     // 'practice' | 'official'
     currentLevel: 1,
-    phase: 'idle',    // 'idle' | 'loading' | 'playing' | 'results' | 'official-stage-result' | 'official-final-result'
+    phase: 'idle',        // 'idle' | 'loading' | 'playing' | 'results' | 'official-stage-result' | 'official-final-result'
     audioOffsetMs: 0,
 
     // Audio playback engine (Web Audio API primary; <audio> fallback on file://)
@@ -194,8 +233,8 @@
     // Active round tracking
     activeCol: -1,
     activeCountInBeat: 0,
-    targets: [],      // [{ text, time, col, status: 'pending'|'hit'|'miss', tapTime?, diff?, grade? }]
-    tapRecords: [],   // [{ tapTime, diff, grade, direction: 'fast'|'slow'|'exact', isExtra }]
+    targets: [],      // [{ text, time, col, expectedFoot?, status: 'pending'|'hit'|'miss'|'wrong-foot', tapTime?, diff?, grade? }]
+    tapRecords: [],   // [{ tapTime, diff, grade, direction: 'fast'|'slow'|'exact', isExtra, isWrongFoot, expectedFoot?, pressedFoot? }]
     stats: {
       perfect: 0,
       good: 0,
@@ -267,7 +306,13 @@
       for (let col = 0; col < TOTAL_COLS; col++) {
         const cell = gridCells.persons[p][col];
         cell.textContent = '';
-        cell.classList.remove('has-cue', 'has-answer', 'has-practice-guide');
+        cell.classList.remove(
+          'has-cue',
+          'has-answer',
+          'has-practice-guide',
+          'has-foot-red',
+          'has-foot-black'
+        );
       }
 
       if (isCue) {
@@ -276,21 +321,50 @@
           cell.textContent = note.text;
           cell.classList.add('has-cue');
         }
-      } else if (isPlayer && revealPlayerAnswer) {
-        for (const note of PERSON_NOTES[p]) {
-          const cell = gridCells.persons[p][note.col];
-          const span = document.createElement('span');
-          span.textContent = note.text;
-          cell.appendChild(span);
-          cell.classList.add('has-answer');
-        }
-      } else if (isPlayer && state.mode === 'practice') {
-        for (const note of PERSON_NOTES[p]) {
-          const cell = gridCells.persons[p][note.col];
-          const span = document.createElement('span');
-          span.textContent = note.text;
-          cell.appendChild(span);
-          cell.classList.add('has-practice-guide');
+      } else if (isPlayer) {
+        if (state.trainType === 'footwork') {
+          // Footwork mode:
+          // - Results screen: always reveal vertical red 右抬/左踏 and black 右踩
+          // - Practice mode: pre-display vertical red 右抬/左踏 and black 右踩 with beat-lit guide
+          // - Official mode (idle/playing): hide footwork row completely
+          if (revealPlayerAnswer || state.mode === 'practice') {
+            for (const note of FOOTWORK_NOTES[levelId]) {
+              const cell = gridCells.persons[p][note.col];
+              const vertWrap = document.createElement('span');
+              vertWrap.className = 'foot-vert';
+              for (const ch of Array.from(note.text)) {
+                const chSpan = document.createElement('span');
+                chSpan.textContent = ch;
+                vertWrap.appendChild(chSpan);
+              }
+              cell.appendChild(vertWrap);
+              cell.classList.add(note.color === 'red' ? 'has-foot-red' : 'has-foot-black');
+              if (revealPlayerAnswer) {
+                cell.classList.add('has-answer');
+              } else if (note.expectedFoot) {
+                cell.classList.add('has-practice-guide');
+              }
+            }
+          }
+        } else {
+          // Command mode ("我要喊預令"): unchanged original behavior
+          if (revealPlayerAnswer) {
+            for (const note of PERSON_NOTES[p]) {
+              const cell = gridCells.persons[p][note.col];
+              const span = document.createElement('span');
+              span.textContent = note.text;
+              cell.appendChild(span);
+              cell.classList.add('has-answer');
+            }
+          } else if (state.mode === 'practice') {
+            for (const note of PERSON_NOTES[p]) {
+              const cell = gridCells.persons[p][note.col];
+              const span = document.createElement('span');
+              span.textContent = note.text;
+              cell.appendChild(span);
+              cell.classList.add('has-practice-guide');
+            }
+          }
         }
       }
     }
@@ -370,11 +444,15 @@
   }
 
   /* ==========================================================================
-     Encouragement, Practice/Official Counters & Confetti Helpers
+     Encouragement, Shared Practice/Official Counters & Confetti Helpers
      ========================================================================== */
 
   function pickRandom(items) {
     return items[Math.floor(Math.random() * items.length)];
+  }
+
+  function getTargetsPerStage() {
+    return 3;
   }
 
   function readStorageCount(key) {
@@ -415,16 +493,16 @@
 
   function getPracticeMilestoneMessage(count) {
     if (count === 5) {
-      return '已經在練習室練滿 5 次啦！進步超快的小天才 (๑˃ᴗ˂)ﻭ';
+      return '已經練滿 5 次啦！進步超快的小天才 (๑˃ᴗ˂)ﻭ';
     }
     if (count === 10) {
-      return '已經在練習室練滿 10 次了！節奏感滿點，快去挑戰正式回吧！✧*｡٩(ˊᗜˋ*)و✧*｡';
+      return '已經練滿 10 次了根本節奏大師！✧*｡٩(ˊᗜˋ*)و✧*｡';
     }
     if (count === 20) {
-      return '練習室 20 次達成！！這麼認真的乖寶寶一定穩過 (★ω★)';
+      return '練滿 20 次也太有毅力了吧！！給你滿分愛心 (★ω★)';
     }
     if (count >= 30 && count % 10 === 0) {
-      return `練習室竟然累積 ${count} 次了！！根本毅力滿分的節奏王者 ✧*｡٩(ˊᗜˋ*)و✧*｡`;
+      return `已經練滿 ${count} 次了！！根本毅力滿分的節奏王者 ✧*｡٩(ˊᗜˋ*)و✧*｡`;
     }
     return null;
   }
@@ -451,7 +529,7 @@
   function evaluatePerformanceComment(statsObj, tapList, totalTargets, isOfficialFinal = false) {
     const { perfect, good, poor, miss } = statsObj;
 
-    // 1. All Perfect (3/3 for single stage, or 9/9 for official 3-stage run)
+    // 1. All Perfect (3/3 for single stage; 9/9 for official 3-stage run)
     if (perfect === totalTargets && good === 0 && poor === 0 && miss === 0) {
       return {
         isAllPerfect: true,
@@ -462,8 +540,16 @@
       };
     }
 
-    // 2. Any Miss
+    // 2. Any Miss (tailored gentle hint if wrong foot occurred in footwork mode)
     if (miss > 0) {
+      const hasWrongFoot = tapList.some((rec) => rec.isWrongFoot);
+      if (hasWrongFoot) {
+        return {
+          isAllPerfect: false,
+          text: '小心不要按錯囉！順序是「右腳後拉 → 右腳踩地 → 左腳踩地」，再練一次就順了 ',
+          kaomoji: '(つд⊂)'
+        };
+      }
       return {
         isAllPerfect: false,
         text: isOfficialFinal
@@ -482,7 +568,7 @@
       else if (rec.direction === 'slow') slowCount += 1;
     }
 
-    const majorityThreshold = Math.ceil(totalTargets * 0.65); // 2 of 3, or 6 of 9
+    const majorityThreshold = Math.ceil(totalTargets * 0.65);
     const strongFastOrSlowBias =
       perfect === 0 && (fastCount >= majorityThreshold || slowCount >= majorityThreshold);
 
@@ -650,14 +736,18 @@
 
   function resetJudgeBubble() {
     dom.judgeBubble.className = 'judge-bubble is-idle';
-    dom.judgeBubbleText.textContent = '準備好囉 (๑•̀ㅂ•́)و✧';
+    dom.judgeBubbleText.textContent =
+      state.trainType === 'footwork'
+        ? '右抬→右踩→左踏 (๑•̀ㅂ•́)و✧'
+        : '準備好囉 (๑•̀ㅂ•́)و✧';
   }
 
-  function showJudgeBubble(grade) {
+  function showJudgeBubble(grade, customMessage = null) {
+    const cssGrade = grade === 'wrongFoot' ? 'miss' : grade;
     const pool = JUDGE_MESSAGES[grade];
-    const message = pool ? pickRandom(pool) : '';
+    const message = customMessage || (pool ? pickRandom(pool) : '');
 
-    dom.judgeBubble.className = `judge-bubble judge-${grade}`;
+    dom.judgeBubble.className = `judge-bubble judge-${cssGrade}`;
     dom.judgeBubbleText.textContent = message;
 
     // Force reflow so rapid consecutive taps retrigger pop animation cleanly
@@ -681,6 +771,22 @@
     dom.countInDisplay.classList.toggle('hidden', mode !== 'countin');
     dom.playingBanner.classList.toggle('hidden', mode !== 'playing');
     dom.resultBanner.classList.toggle('hidden', mode !== 'results');
+  }
+
+  function updateRolePillText(levelId) {
+    const level = LEVELS[levelId];
+    if (state.trainType === 'footwork') {
+      dom.roleText.textContent = `腳步：配第 ${level.footCuePerson} 個人（右抬→右踩→左踏）`;
+    } else {
+      dom.roleText.textContent = `玩家：第 ${level.playerPerson} 個人`;
+    }
+  }
+
+  function updateActionButtonsVisibility() {
+    const isFootwork = state.trainType === 'footwork';
+    dom.shoutBtn.classList.toggle('hidden', isFootwork);
+    dom.footBtnGroup.classList.toggle('hidden', !isFootwork);
+    dom.legendWrongFoot.classList.toggle('hidden', !isFootwork);
   }
 
   function updateOfficialStepperUI() {
@@ -708,13 +814,21 @@
     });
   }
 
-  function updateIdleHintText() {
+  function updateIdleAndPlayingHints() {
+    const isFootwork = state.trainType === 'footwork';
+
+    dom.playingBannerText.textContent = isFootwork
+      ? '依序按下：右腳後拉（右抬）→ 右腳踩地（右踩）→ 左腳踩地（左踏）ヽ(✿ﾟ▽ﾟ)ノ'
+      : '抓準拍點！輪到你時大聲按下「喊！」ヽ(✿ﾟ▽ﾟ)ノ';
+
     if (state.mode === 'practice') {
-      dom.idleHint.textContent =
-        '練習室：任選關卡後按下「開始練習」，跟著 4 拍預備拍喊出「起步走」吧 (๑•̀ㅂ•́)و✧';
+      dom.idleHint.textContent = isFootwork
+        ? '練腳步：依序按「右腳後拉（右抬）→ 右腳踩地（右踩）→ 左腳踩地（左踏）」(๑•̀ㅂ•́)و✧'
+        : '練習室：任選關卡後按下「開始練習」，跟著 4 拍預備拍喊出「起步走」吧 (๑•̀ㅂ•́)و✧';
     } else if (state.currentLevel === 1) {
-      dom.idleHint.textContent =
-        '正式回挑戰：一口氣連闖三關！按下「開始正式回」出發吧 (ง •̀_•́)ง';
+      dom.idleHint.textContent = isFootwork
+        ? '正式回腳步挑戰：隱藏提示連闖三關！按下「開始正式回」出發吧 (ง •̀_•́)ง'
+        : '正式回挑戰：一口氣連闖三關！按下「開始正式回」出發吧 (ง •̀_•́)ง';
     } else {
       dom.idleHint.textContent =
         `第 ${state.currentLevel} 關待命！確認音檔後按下「開始第 ${state.currentLevel} 關」繼續闖關 (ง •̀_•́)ง`;
@@ -756,6 +870,24 @@
     state.officialRunHistory = { 1: null, 2: null, 3: null };
   }
 
+  function selectTrainType(trainType) {
+    stopPlayback();
+    clearError();
+
+    state.trainType = trainType;
+    state.phase = 'idle';
+    resetOfficialHistory();
+
+    dom.trainTypeBtns.forEach((btn) => {
+      const isCurrent = btn.dataset.trainType === trainType;
+      btn.classList.toggle('active', isCurrent);
+      btn.setAttribute('aria-selected', String(isCurrent));
+    });
+
+    updateActionButtonsVisibility();
+    prepareLevelView(state.mode === 'official' ? 1 : state.currentLevel);
+  }
+
   function selectMode(mode) {
     stopPlayback();
     clearError();
@@ -785,14 +917,15 @@
     state.currentLevel = levelId;
     state.phase = 'idle';
 
-    const level = LEVELS[levelId];
     dom.levelTabs.forEach((tab) => {
       const isCurrent = Number(tab.dataset.level) === levelId;
       tab.classList.toggle('active', isCurrent);
       tab.setAttribute('aria-selected', String(isCurrent));
     });
 
-    dom.roleText.textContent = `玩家：第 ${level.playerPerson} 個人`;
+    updateRolePillText(levelId);
+    updateActionButtonsVisibility();
+
     dom.gridCard.classList.remove('is-review-mode');
     dom.officialReviewTabs.classList.add('hidden');
     dom.reviewLegend.classList.add('hidden');
@@ -802,7 +935,7 @@
     renderGridForLevel(levelId, false);
     resetJudgeBubble();
     updateOfficialStepperUI();
-    updateIdleHintText();
+    updateIdleAndPlayingHints();
     setStatusView('idle');
     updateStartButtonUI();
   }
@@ -987,19 +1120,37 @@
 
   function initRoundState(levelId) {
     const level = LEVELS[levelId];
-    const notes = PERSON_NOTES[level.playerPerson];
 
     state.activeCol = -1;
     state.activeCountInBeat = 0;
-    state.targets = notes.map((n) => ({
-      text: n.text,
-      time: n.time,
-      col: n.col,
-      status: 'pending',
-      tapTime: null,
-      diff: null,
-      grade: null
-    }));
+
+    if (state.trainType === 'footwork') {
+      // Only "右" (right) and "左" (left) are tappable targets; "併" is visual-only
+      const footTargets = FOOTWORK_NOTES[levelId].filter((n) => n.expectedFoot !== null);
+      state.targets = footTargets.map((n) => ({
+        text: n.text,
+        time: n.time,
+        col: n.col,
+        expectedFoot: n.expectedFoot,
+        status: 'pending',
+        tapTime: null,
+        diff: null,
+        grade: null
+      }));
+    } else {
+      const notes = PERSON_NOTES[level.playerPerson];
+      state.targets = notes.map((n) => ({
+        text: n.text,
+        time: n.time,
+        col: n.col,
+        expectedFoot: null,
+        status: 'pending',
+        tapTime: null,
+        diff: null,
+        grade: null
+      }));
+    }
+
     state.tapRecords = [];
     state.stats = {
       perfect: 0,
@@ -1017,7 +1168,7 @@
 
     const myToken = state.playbackToken;
     state.phase = 'loading';
-    dom.roleText.textContent = `玩家：第 ${level.playerPerson} 個人`;
+    updateRolePillText(state.currentLevel);
     updateOfficialStepperUI();
     updateStartButtonUI();
 
@@ -1082,7 +1233,7 @@
       if (myToken !== state.playbackToken) return;
       state.phase = 'idle';
       updateOfficialStepperUI();
-      updateIdleHintText();
+      updateIdleAndPlayingHints();
       updateStartButtonUI();
       setStatusView('idle');
 
@@ -1162,7 +1313,7 @@
     state.rafId = requestAnimationFrame(tick);
   }
 
-  function handleShoutTap() {
+  function handlePlayerTap(pressedFoot = null) {
     if (state.phase !== 'playing') return;
 
     const rhythmMs = getCurrentRhythmTimeMs();
@@ -1182,8 +1333,7 @@
       }
     }
 
-    // Find the earliest pending target within the valid ±180ms window (FIFO order
-    // avoids double-miss penalties when "起" and "步" are 250ms apart)
+    // Find the earliest pending target within the valid ±180ms window
     let matchedTarget = null;
     for (const target of state.targets) {
       if (target.status !== 'pending') continue;
@@ -1195,6 +1345,34 @@
 
     if (matchedTarget) {
       const diff = rhythmMs - matchedTarget.time; // negative = 快, positive = 慢
+
+      // Wrong-foot check in Footwork Mode
+      if (
+        state.trainType === 'footwork' &&
+        matchedTarget.expectedFoot &&
+        pressedFoot !== matchedTarget.expectedFoot
+      ) {
+        matchedTarget.status = 'wrong-foot';
+        matchedTarget.tapTime = rhythmMs;
+        matchedTarget.diff = diff;
+        matchedTarget.grade = 'miss';
+        state.stats.miss += 1;
+
+        state.tapRecords.push({
+          tapTime: rhythmMs,
+          diff,
+          grade: 'miss',
+          direction: diff < 0 ? 'fast' : 'slow',
+          isExtra: false,
+          isWrongFoot: true,
+          expectedFoot: matchedTarget.expectedFoot,
+          pressedFoot
+        });
+
+        showJudgeBubble('wrongFoot');
+        return;
+      }
+
       const absDiff = Math.abs(diff);
       let grade;
 
@@ -1219,7 +1397,10 @@
         diff,
         grade,
         direction: grade === 'perfect' ? 'exact' : diff < 0 ? 'fast' : 'slow',
-        isExtra: false
+        isExtra: false,
+        isWrongFoot: false,
+        expectedFoot: matchedTarget.expectedFoot,
+        pressedFoot
       });
 
       showJudgeBubble(grade);
@@ -1242,7 +1423,9 @@
         diff,
         grade: 'miss',
         direction: diff < 0 ? 'fast' : 'slow',
-        isExtra: true
+        isExtra: true,
+        isWrongFoot: false,
+        pressedFoot
       });
 
       showJudgeBubble('miss');
@@ -1301,23 +1484,28 @@
 
   function renderPracticeResultsScreen(practiceCount) {
     const level = LEVELS[state.currentLevel];
+    const targetsPerStage = getTargetsPerStage();
 
     renderGridForLevel(state.currentLevel, true);
     dom.gridCard.classList.add('is-review-mode');
     dom.officialReviewTabs.classList.add('hidden');
     dom.reviewLegend.classList.remove('hidden');
 
-    dom.resultTitleTag.textContent = '練習室復盤';
-    dom.resultSubtitle.textContent = `${level.name}・第 ${level.playerPerson} 個人拍點時間軸`;
+    dom.resultTitleTag.textContent =
+      state.trainType === 'footwork' ? '腳步復盤' : '練習室復盤';
+    dom.resultSubtitle.textContent =
+      state.trainType === 'footwork'
+        ? `${level.name}・配第 ${level.footCuePerson} 個人腳步時間軸`
+        : `${level.name}・第 ${level.playerPerson} 個人拍點時間軸`;
     setStatusView('results');
 
     renderTimelineOverlay(level.playerPerson, state.targets, state.tapRecords);
 
-    // Practice Room cumulative counter & readiness prompt
+    // Shared Practice Room cumulative counter & readiness prompt
     setCommentWithAtomicKaomoji(
       dom.practiceCountText,
-      `你已經在練習室玩了 ${practiceCount} 次，準備好要進到正式回了嗎！！！`,
-      '(ง •̀_•́)ง'
+      `你已經練了第 ${practiceCount} 次，你超棒！！準備好要進到正式回了嗎！！！`,
+      '(ﾉ>ω<)ﾉ'
     );
 
     const milestoneMsg = getPracticeMilestoneMessage(practiceCount);
@@ -1329,7 +1517,12 @@
       dom.milestoneText.classList.add('hidden');
     }
 
-    const comment = evaluatePerformanceComment(state.stats, state.tapRecords, 3, false);
+    const comment = evaluatePerformanceComment(
+      state.stats,
+      state.tapRecords,
+      targetsPerStage,
+      false
+    );
     setCommentWithAtomicKaomoji(dom.performanceComment, comment.text, comment.kaomoji);
     dom.praiseCard.classList.toggle('is-all-perfect', comment.isAllPerfect);
 
@@ -1359,6 +1552,7 @@
     const level = LEVELS[state.currentLevel];
     const nextLevelNum = state.currentLevel + 1;
     const nextLevelName = LEVELS[nextLevelNum].name;
+    const targetsPerStage = getTargetsPerStage();
 
     renderGridForLevel(state.currentLevel, true);
     dom.gridCard.classList.add('is-review-mode');
@@ -1366,7 +1560,10 @@
     dom.reviewLegend.classList.remove('hidden');
 
     dom.resultTitleTag.textContent = `正式回 ${state.currentLevel} / 3`;
-    dom.resultSubtitle.textContent = `${level.name}成績與復盤`;
+    dom.resultSubtitle.textContent =
+      state.trainType === 'footwork'
+        ? `${level.name}腳步成績與復盤`
+        : `${level.name}成績與復盤`;
     setStatusView('results');
 
     renderTimelineOverlay(level.playerPerson, state.targets, state.tapRecords);
@@ -1380,7 +1577,12 @@
     dom.milestoneText.textContent = '';
     dom.milestoneText.classList.add('hidden');
 
-    const comment = evaluatePerformanceComment(state.stats, state.tapRecords, 3, false);
+    const comment = evaluatePerformanceComment(
+      state.stats,
+      state.tapRecords,
+      targetsPerStage,
+      false
+    );
     setCommentWithAtomicKaomoji(dom.performanceComment, comment.text, comment.kaomoji);
     dom.praiseCard.classList.toggle('is-all-perfect', comment.isAllPerfect);
 
@@ -1420,6 +1622,8 @@
   }
 
   function renderOfficialFinalResultScreen(officialCount) {
+    const totalTargets = getTargetsPerStage() * 3; // 9 for command, 6 for footwork
+
     // Aggregate 3-level cumulative totals
     const totalStats = { perfect: 0, good: 0, poor: 0, miss: 0 };
     const allTaps = [];
@@ -1476,7 +1680,7 @@
       dom.milestoneText.classList.add('hidden');
     }
 
-    const comment = evaluatePerformanceComment(totalStats, allTaps, 9, true);
+    const comment = evaluatePerformanceComment(totalStats, allTaps, totalTargets, true);
     setCommentWithAtomicKaomoji(dom.performanceComment, comment.text, comment.kaomoji);
     dom.praiseCard.classList.toggle('is-all-perfect', comment.isAllPerfect);
 
@@ -1486,7 +1690,7 @@
       stopConfetti();
     }
 
-    dom.statsHeading.textContent = '正式回三關累計打擊統計（共 9 拍）';
+    dom.statsHeading.textContent = `正式回三關累計打擊統計（共 ${totalTargets} 拍）`;
     dom.statPerfect.textContent = String(totalStats.perfect);
     dom.statGood.textContent = String(totalStats.good);
     dom.statPoor.textContent = String(totalStats.poor);
@@ -1514,6 +1718,7 @@
     overlay.appendChild(baseline);
 
     // 1. Missed target markers (gray hollow circle + "漏" label below baseline)
+    // Note: wrong-foot targets are plotted below as crimson wrong-foot dots + "錯腳" bubble
     for (const target of targets) {
       if (target.status !== 'miss') continue;
       const xPct = timeToPercent(target.time);
@@ -1535,8 +1740,8 @@
       overlay.appendChild(marker);
     }
 
-    // 2. Recorded tap dots (blue = Perfect; red = Good / Poor / Extra Miss)
-    const deviatedBubbles = [];
+    // 2. Recorded tap dots (blue = Perfect; red = Good/Poor/Extra; crimson = Wrong Foot)
+    const bubblesToPlace = [];
 
     for (const rec of tapRecords) {
       const rawPct = timeToPercent(rec.tapTime);
@@ -1547,18 +1752,33 @@
       marker.style.left = `${clampedPct}%`;
 
       const dot = document.createElement('span');
-      if (rec.grade === 'perfect') {
+      if (rec.isWrongFoot) {
+        dot.className = 'tl-dot is-wrong-foot';
+        const expectedLabel = FOOT_ACTION_LABELS[rec.expectedFoot] || '';
+        const pressedLabel = FOOT_ACTION_LABELS[rec.pressedFoot] || '';
+        const detail = `按錯腳（應按${expectedLabel}，誤按${pressedLabel}）`;
+        marker.title = detail;
+
+        bubblesToPlace.push({
+          xPct: clampedPct,
+          label: '錯腳',
+          detail,
+          isWrongFoot: true
+        });
+      } else if (rec.grade === 'perfect') {
         dot.className = 'tl-dot is-perfect';
         marker.title = `Perfect (${rec.diff >= 0 ? '+' : ''}${Math.round(rec.diff)}ms)`;
       } else {
         dot.className = 'tl-dot is-deviated';
         const dirText = rec.direction === 'fast' ? '快' : '慢';
-        marker.title = `${dirText} ${Math.abs(Math.round(rec.diff))}ms`;
+        const detail = `${dirText} ${Math.abs(Math.round(rec.diff))}ms`;
+        marker.title = detail;
 
-        deviatedBubbles.push({
+        bubblesToPlace.push({
           xPct: clampedPct,
           label: dirText,
-          detail: `${dirText} ${Math.abs(Math.round(rec.diff))}ms`
+          detail,
+          isWrongFoot: false
         });
       }
 
@@ -1566,12 +1786,12 @@
       overlay.appendChild(marker);
     }
 
-    // 3. White-background blue-bordered "快" / "慢" bubbles with anti-overlap tier staggering
-    deviatedBubbles.sort((a, b) => a.xPct - b.xPct);
-    const MIN_BUBBLE_SPACING_PCT = 11.5; // prevents adjacent "起"/"步" bubbles (5.56% apart) from overlapping
+    // 3. Speech bubbles ("快" / "慢" / "錯腳") with anti-overlap tier staggering
+    bubblesToPlace.sort((a, b) => a.xPct - b.xPct);
+    const MIN_BUBBLE_SPACING_PCT = 11.5;
     const lastXByTier = [-Infinity, -Infinity, -Infinity];
 
-    for (const b of deviatedBubbles) {
+    for (const b of bubblesToPlace) {
       let chosenTier = 2;
       for (let t = 0; t < lastXByTier.length; t++) {
         if (b.xPct - lastXByTier[t] >= MIN_BUBBLE_SPACING_PCT) {
@@ -1582,7 +1802,7 @@
       lastXByTier[chosenTier] = b.xPct;
 
       const wrap = document.createElement('div');
-      wrap.className = `tl-bubble-wrap tier-${chosenTier}`;
+      wrap.className = `tl-bubble-wrap tier-${chosenTier}${b.isWrongFoot ? ' is-wrong-foot' : ''}`;
       wrap.style.left = `${b.xPct}%`;
       wrap.title = b.detail;
 
@@ -1590,7 +1810,7 @@
       stem.className = 'tl-stem';
 
       const bubble = document.createElement('span');
-      bubble.className = 'tl-bubble';
+      bubble.className = `tl-bubble${b.isWrongFoot ? ' is-wrong-foot' : ''}`;
       bubble.textContent = b.label;
 
       wrap.appendChild(stem);
@@ -1604,6 +1824,23 @@
   /* ==========================================================================
      Event Bindings
      ========================================================================== */
+
+  function bindFootButton(btn, footKey) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.classList.add('is-pressed');
+      if (state.trainType === 'footwork') {
+        handlePlayerTap(footKey);
+      }
+    });
+
+    const releaseVisual = () => {
+      btn.classList.remove('is-pressed');
+    };
+    btn.addEventListener('pointerup', releaseVisual);
+    btn.addEventListener('pointercancel', releaseVisual);
+    btn.addEventListener('pointerleave', releaseVisual);
+  }
 
   function bindEvents() {
     // Collapsible offset settings toggle
@@ -1651,7 +1888,16 @@
       });
     });
 
-    // Mode switcher (練習模式 vs 正式回模式)
+    // Primary training type switcher (我要喊預令 vs 我要練腳步)
+    dom.trainTypeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextType = btn.dataset.trainType;
+        if (nextType === state.trainType && state.phase === 'idle') return;
+        selectTrainType(nextType);
+      });
+    });
+
+    // Secondary mode switcher (練習模式 vs 正式回模式)
     dom.modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextMode = btn.dataset.mode;
@@ -1697,11 +1943,13 @@
       }
     });
 
-    // Low-latency "喊！" button via pointerdown
+    // Low-latency "喊！" button via pointerdown (Command Mode)
     dom.shoutBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       dom.shoutBtn.classList.add('is-pressed');
-      handleShoutTap();
+      if (state.trainType === 'command') {
+        handlePlayerTap(null);
+      }
     });
 
     const releaseShoutVisual = () => {
@@ -1711,19 +1959,46 @@
     dom.shoutBtn.addEventListener('pointercancel', releaseShoutVisual);
     dom.shoutBtn.addEventListener('pointerleave', releaseShoutVisual);
 
-    // Optional keyboard Spacebar support for desktop practice
+    // Low-latency 3 Footwork Buttons via pointerdown (Footwork Mode)
+    bindFootButton(dom.leftFootBtn, 'left');
+    bindFootButton(dom.rightPullBtn, 'right-pull');
+    bindFootButton(dom.rightStepBtn, 'right-step');
+
+    // Optional keyboard shortcuts for desktop practice
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !e.repeat && state.phase === 'playing') {
-        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.repeat || state.phase !== 'playing') return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+      if (state.trainType === 'command' && e.code === 'Space') {
         e.preventDefault();
         dom.shoutBtn.classList.add('is-pressed');
-        handleShoutTap();
+        handlePlayerTap(null);
+      } else if (state.trainType === 'footwork') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          dom.leftFootBtn.classList.add('is-pressed');
+          handlePlayerTap('left');
+        } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          dom.rightPullBtn.classList.add('is-pressed');
+          handlePlayerTap('right-pull');
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          dom.rightStepBtn.classList.add('is-pressed');
+          handlePlayerTap('right-step');
+        }
       }
     });
 
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') {
         dom.shoutBtn.classList.remove('is-pressed');
+      } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        dom.leftFootBtn.classList.remove('is-pressed');
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        dom.rightPullBtn.classList.remove('is-pressed');
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        dom.rightStepBtn.classList.remove('is-pressed');
       }
     });
 
@@ -1757,11 +2032,13 @@
   buildGridSkeleton();
   loadSavedOffset();
   bindEvents();
+  selectTrainType('command');
   selectMode('practice');
 
   // Expose minimal read-only debug/test hook if needed without polluting UI
   window.__qibuzou = {
     getState: () => ({
+      trainType: state.trainType,
       mode: state.mode,
       currentLevel: state.currentLevel,
       phase: state.phase,

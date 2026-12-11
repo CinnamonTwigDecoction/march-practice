@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>\\\\\起步走練習機///// — 節奏對拍訓練</title>
-  <meta name="description" content="手機優先的節奏練習網頁小遊戲「起步走練習機」，提供練習模式與三關連戰正式回模式，協助學生依 120 BPM 音檔精準在正確拍點喊出起步走。" />
+  <title>\\\\\起步走練習機///// — 節奏對拍與腳步訓練</title>
+  <meta name="description" content="手機優先的節奏練習網頁小遊戲「起步走練習機」，支援「我要喊預令」與「我要練腳步」雙訓練項目，以及練習模式與三關連戰正式回模式。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232563eb'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='34' font-weight='900' font-family='sans-serif'>走</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -128,7 +128,31 @@
       </div>
     </section>
 
-    <!-- Mode Switcher: 練習模式 vs 正式回模式 -->
+    <!-- Primary Training Switcher: 我要喊預令 vs 我要練腳步 -->
+    <nav class="train-type-switcher" role="tablist" aria-label="選擇訓練項目">
+      <button
+        type="button"
+        id="trainCommandBtn"
+        class="train-type-btn active"
+        role="tab"
+        aria-selected="true"
+        data-train-type="command"
+      >
+        我要喊預令
+      </button>
+      <button
+        type="button"
+        id="trainFootworkBtn"
+        class="train-type-btn"
+        role="tab"
+        aria-selected="false"
+        data-train-type="footwork"
+      >
+        我要練腳步
+      </button>
+    </nav>
+
+    <!-- Secondary Mode Switcher: 練習模式 vs 正式回模式 -->
     <nav class="mode-switcher" role="tablist" aria-label="選擇練習或正式回模式">
       <button
         type="button"
@@ -231,7 +255,7 @@
 
       <div id="playingBanner" class="playing-banner hidden">
         <span class="live-indicator" aria-hidden="true"></span>
-        <span>抓準拍點！輪到你時大聲按下「喊！」ヽ(✿ﾟ▽ﾟ)ノ</span>
+        <span id="playingBannerText">抓準拍點！輪到你時大聲按下「喊！」ヽ(✿ﾟ▽ﾟ)ノ</span>
       </div>
 
       <div id="resultBanner" class="result-banner hidden">
@@ -265,10 +289,11 @@
         <span class="legend-item"><i class="legend-dot dot-perfect"></i>精準</span>
         <span class="legend-item"><i class="legend-dot dot-deviated"></i>偏快 / 偏慢</span>
         <span class="legend-item"><i class="legend-dot dot-miss"></i>漏按</span>
+        <span id="legendWrongFoot" class="legend-item hidden"><i class="legend-dot dot-wrong-foot"></i>按錯腳</span>
       </div>
     </section>
 
-    <!-- Bottom Area: Gameplay Tap Button ("喊！") -->
+    <!-- Bottom Area: Gameplay Tap Buttons ("喊！" OR Dual Foot Buttons) -->
     <section class="play-area" id="playArea" aria-label="節奏操作區">
       <div class="shout-stage">
         <!-- Top-Right Orange Dashed Oval Feedback Bubble -->
@@ -281,6 +306,7 @@
           <span id="judgeBubbleText" class="judge-bubble-text">準備好囉 (๑•̀ㅂ•́)و✧</span>
         </div>
 
+        <!-- Command Mode: Single Large "喊！" Button -->
         <button
           type="button"
           id="shoutBtn"
@@ -290,6 +316,47 @@
           <span class="shout-btn-label">喊！</span>
           <span class="shout-btn-sub">輪到你時快速點擊（或按空白鍵）</span>
         </button>
+
+        <!-- Footwork Mode: Left Foot Button + Right Stacked Dual Foot Buttons -->
+        <div id="footBtnGroup" class="foot-btn-group hidden" role="group" aria-label="腳步操作按鈕">
+          <button
+            type="button"
+            id="leftFootBtn"
+            class="foot-btn foot-btn-left"
+            data-foot="left"
+            aria-label="左腳踩地"
+          >
+            <span class="foot-btn-tag">第 3 下（左踏）</span>
+            <span class="foot-btn-label">左腳踩地</span>
+            <span class="foot-btn-sub">← 鍵 / A</span>
+          </button>
+
+          <div class="foot-right-stack">
+            <button
+              type="button"
+              id="rightPullBtn"
+              class="foot-btn foot-btn-right-pull"
+              data-foot="right-pull"
+              aria-label="右腳後拉"
+            >
+              <span class="foot-btn-tag">第 1 下（右抬）</span>
+              <span class="foot-btn-label">右腳後拉</span>
+              <span class="foot-btn-sub">↑ 鍵 / W</span>
+            </button>
+
+            <button
+              type="button"
+              id="rightStepBtn"
+              class="foot-btn foot-btn-right-step"
+              data-foot="right-step"
+              aria-label="右腳踩地"
+            >
+              <span class="foot-btn-tag">第 2 下（右踩）</span>
+              <span class="foot-btn-label">右腳踩地</span>
+              <span class="foot-btn-sub">↓ 鍵 / S</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
