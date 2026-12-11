@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>\\\\\起步走練習機///// — 節奏對拍訓練</title>
+  <meta name="description" content="手機優先的節奏練習網頁小遊戲「起步走練習機」，提供練習模式與三關連戰正式回模式，協助學生依 120 BPM 音檔精準在正確拍點喊出起步走。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232563eb'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='34' font-weight='900' font-family='sans-serif'>走</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell" id="appShell">
+    <!-- Confetti Celebration Canvas (triggered on full Perfect!) -->
+    <canvas id="confettiCanvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
+
+    <!-- Top Header Bar -->
+    <header class="app-header">
+      <div class="header-top-row">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">120 BPM</span>
+          <h1 class="app-title">\\\\\起步走練習機/////</h1>
+        </div>
+
+        <button
+          type="button"
+          id="offsetToggleBtn"
+          class="offset-toggle-btn"
+          aria-expanded="false"
+          aria-controls="offsetPanel"
+          title="對拍微調與本機音檔設定"
+        >
+          <svg class="icon-sliders" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14" />
+            <line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" />
+            <line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="1" y1="14" x2="7" y2="14" />
+            <line x1="9" y1="8" x2="15" y2="8" />
+            <line x1="17" y1="16" x2="23" y2="16" />
+          </svg>
+          <span>微調</span>
+          <span id="offsetBadge" class="offset-badge hidden">0ms</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Audio Offset Calibration & Local Audio Panel -->
+    <section id="offsetPanel" class="offset-panel hidden" aria-label="音檔起始偏移微調與本機音檔載入">
+      <div class="offset-panel-inner">
+        <div class="offset-row">
+          <label for="audioOffsetInput" class="offset-label">音檔起始偏移（ms）</label>
+          <div class="offset-input-group">
+            <input
+              type="number"
+              id="audioOffsetInput"
+              class="offset-input"
+              value="0"
+              step="10"
+              inputmode="numeric"
+              aria-label="音檔起始偏移毫秒"
+            />
+            <span class="offset-unit">ms</span>
+          </div>
+        </div>
+        <div class="offset-quick-btns" role="group" aria-label="快速微調">
+          <button type="button" class="quick-nudge" data-delta="-50">-50</button>
+          <button type="button" class="quick-nudge" data-delta="-10">-10</button>
+          <button type="button" class="quick-nudge" data-reset="true">歸零</button>
+          <button type="button" class="quick-nudge" data-delta="10">+10</button>
+          <button type="button" class="quick-nudge" data-delta="50">+50</button>
+        </div>
+        <p class="offset-hint">
+          有效時間 = 音檔播放時間(ms) − 起始偏移(ms)。音檔開頭有空白時輸入正數，提前出現節拍時輸入負數。
+        </p>
+
+        <hr class="panel-divider" />
+
+        <div class="local-audio-section" aria-label="本機音檔載入">
+          <p class="local-audio-title">本機音檔載入（選取後優先播放）</p>
+
+          <div class="local-audio-row">
+            <label for="localAudioInput1" class="file-pick-btn">
+              <span>第一關音檔</span>
+              <input
+                type="file"
+                id="localAudioInput1"
+                class="local-audio-input"
+                accept="audio/*"
+                data-level="1"
+              />
+            </label>
+            <span id="localAudioStatus1" class="local-audio-status">預設 audio/level1.mp3</span>
+          </div>
+
+          <div class="local-audio-row">
+            <label for="localAudioInput2" class="file-pick-btn">
+              <span>第二關音檔</span>
+              <input
+                type="file"
+                id="localAudioInput2"
+                class="local-audio-input"
+                accept="audio/*"
+                data-level="2"
+              />
+            </label>
+            <span id="localAudioStatus2" class="local-audio-status">預設 audio/level2.mp3</span>
+          </div>
+
+          <div class="local-audio-row">
+            <label for="localAudioInput3" class="file-pick-btn">
+              <span>第三關音檔</span>
+              <input
+                type="file"
+                id="localAudioInput3"
+                class="local-audio-input"
+                accept="audio/*"
+                data-level="3"
+              />
+            </label>
+            <span id="localAudioStatus3" class="local-audio-status">預設 audio/level3.mp3</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mode Switcher: 練習模式 vs 正式回模式 -->
+    <nav class="mode-switcher" role="tablist" aria-label="選擇練習或正式回模式">
+      <button
+        type="button"
+        id="modePracticeBtn"
+        class="mode-btn active"
+        role="tab"
+        aria-selected="true"
+        data-mode="practice"
+      >
+        <span class="mode-btn-title">練習模式</span>
+        <span class="mode-btn-desc">任選單關・即時復盤</span>
+      </button>
+      <button
+        type="button"
+        id="modeOfficialBtn"
+        class="mode-btn"
+        role="tab"
+        aria-selected="false"
+        data-mode="official"
+      >
+        <span class="mode-btn-title">正式回模式</span>
+        <span class="mode-btn-desc">一口氣連闖三關！</span>
+      </button>
+    </nav>
+
+    <!-- Top Controls: Practice Level Tabs OR Official 3-Stage Stepper + Action Bar -->
+    <section class="top-controls" aria-label="關卡與控制">
+      <!-- Practice Mode: Freely selectable 3 level tabs -->
+      <div class="level-tabs" id="practiceLevelTabs" role="tablist" aria-label="選擇練習關卡">
+        <button type="button" id="levelBtn1" class="level-tab active" role="tab" aria-selected="true" data-level="1">
+          第一關
+        </button>
+        <button type="button" id="levelBtn2" class="level-tab" role="tab" aria-selected="false" data-level="2">
+          第二關
+        </button>
+        <button type="button" id="levelBtn3" class="level-tab" role="tab" aria-selected="false" data-level="3">
+          第三關
+        </button>
+      </div>
+
+      <!-- Official Mode: Non-clickable 3-Stage Progress Stepper -->
+      <div class="official-stepper hidden" id="officialStepper" aria-label="正式回三關進度">
+        <div class="stage-step is-current" data-stage="1">
+          <span class="stage-dot">1</span>
+          <span class="stage-label">第一關</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage-step" data-stage="2">
+          <span class="stage-dot">2</span>
+          <span class="stage-label">第二關</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage-step" data-stage="3">
+          <span class="stage-dot">3</span>
+          <span class="stage-label">第三關</span>
+        </div>
+      </div>
+
+      <div class="action-bar" id="actionBar">
+        <div class="role-pill" id="rolePill">
+          <span class="role-dot" aria-hidden="true"></span>
+          <span id="roleText">玩家：第 2 個人</span>
+        </div>
+        <button type="button" id="startBtn" class="start-btn">
+          <svg class="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+          <span id="startBtnText">開始練習</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Error Banner (shown when audio file is missing or fails to load) -->
+    <div id="errorBanner" class="error-banner hidden" role="alert" aria-live="assertive">
+      <div class="error-icon" aria-hidden="true">!</div>
+      <div class="error-body">
+        <p id="errorTitle" class="error-title"></p>
+        <p id="errorSub" class="error-sub"></p>
+      </div>
+    </div>
+
+    <!-- Status / Count-in Strip -->
+    <section class="status-strip" id="statusStrip" aria-live="polite">
+      <div id="idleHint" class="idle-hint">
+        按下「開始練習」，跟著 4 拍預備拍一起帥氣喊出「起步走」吧 (๑•̀ㅂ•́)و✧
+      </div>
+
+      <div id="countInDisplay" class="countin-display hidden">
+        <span class="countin-label">預備備！(ง •̀_•́)ง</span>
+        <div class="countin-beats" aria-label="預備拍倒數">
+          <span class="countin-num" data-beat="1">1</span>
+          <span class="countin-sep">-</span>
+          <span class="countin-num" data-beat="2">2</span>
+          <span class="countin-sep">-</span>
+          <span class="countin-num" data-beat="3">3</span>
+          <span class="countin-sep">-</span>
+          <span class="countin-num" data-beat="4">4</span>
+        </div>
+      </div>
+
+      <div id="playingBanner" class="playing-banner hidden">
+        <span class="live-indicator" aria-hidden="true"></span>
+        <span>抓準拍點！輪到你時大聲按下「喊！」ヽ(✿ﾟ▽ﾟ)ノ</span>
+      </div>
+
+      <div id="resultBanner" class="result-banner hidden">
+        <span id="resultTitleTag" class="result-title-tag">拍點復盤</span>
+        <span id="resultSubtitle" class="result-subtitle">第 2 個人拍點時間軸</span>
+      </div>
+    </section>
+
+    <!-- Core 18-Column Rhythm Grid (Shared by Gameplay & Section A Results Review) -->
+    <section class="grid-card" id="gridCard" aria-label="節拍格子與拍點時間軸">
+      <!-- Official Final Summary: Switchable 1/2/3 Level Timeline Review Tabs -->
+      <div id="officialReviewTabs" class="official-review-tabs hidden" role="tablist" aria-label="切換檢視三關復盤">
+        <button type="button" class="review-tab-btn" data-review-level="1">第一關復盤</button>
+        <button type="button" class="review-tab-btn" data-review-level="2">第二關復盤</button>
+        <button type="button" class="review-tab-btn active" data-review-level="3">第三關復盤</button>
+      </div>
+
+      <div class="beat-grid-wrap" id="beatGridWrap">
+        <!-- Row 0: Beat Numbers (18 columns) -->
+        <div class="grid-row grid-row-header" id="gridHeaderRow" role="row"></div>
+
+        <!-- Rows 1..4: Person 1 to Person 4 (18 columns each) -->
+        <div class="grid-row grid-row-person" data-person="1" id="personRow1" role="row"></div>
+        <div class="grid-row grid-row-person" data-person="2" id="personRow2" role="row"></div>
+        <div class="grid-row grid-row-person" data-person="3" id="personRow3" role="row"></div>
+        <div class="grid-row grid-row-person" data-person="4" id="personRow4" role="row"></div>
+      </div>
+
+      <!-- Review Legend (only visible on results screen) -->
+      <div id="reviewLegend" class="review-legend hidden" aria-label="圖例說明">
+        <span class="legend-item"><i class="legend-dot dot-perfect"></i>精準</span>
+        <span class="legend-item"><i class="legend-dot dot-deviated"></i>偏快 / 偏慢</span>
+        <span class="legend-item"><i class="legend-dot dot-miss"></i>漏按</span>
+      </div>
+    </section>
+
+    <!-- Bottom Area: Gameplay Tap Button ("喊！") -->
+    <section class="play-area" id="playArea" aria-label="節奏操作區">
+      <div class="shout-stage">
+        <!-- Top-Right Orange Dashed Oval Feedback Bubble -->
+        <div
+          id="judgeBubble"
+          class="judge-bubble"
+          role="status"
+          aria-live="assertive"
+        >
+          <span id="judgeBubbleText" class="judge-bubble-text">準備好囉 (๑•̀ㅂ•́)و✧</span>
+        </div>
+
+        <button
+          type="button"
+          id="shoutBtn"
+          class="shout-btn"
+          aria-label="喊！"
+        >
+          <span class="shout-btn-label">喊！</span>
+          <span class="shout-btn-sub">輪到你時快速點擊（或按空白鍵）</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Bottom Area: Section B Results Summary (Practice Single-Level / Official Stage / Official Final) -->
+    <section class="result-area hidden" id="resultArea" aria-label="打擊統計結算">
+      <!-- Practice Count / Official Stage Cheer / Official Final Praise Card -->
+      <div class="praise-card" id="praiseCard">
+        <p id="practiceCountText" class="practice-count-text"></p>
+        <p id="milestoneText" class="milestone-text hidden"></p>
+        <p id="performanceComment" class="performance-comment"></p>
+      </div>
+
+      <div class="stats-card" id="statsCard">
+        <h2 id="statsHeading" class="stats-heading">本關打擊統計</h2>
+        <div class="stats-grid">
+          <div class="stat-box stat-perfect">
+            <span class="stat-name">Perfect</span>
+            <span class="stat-val"><strong id="statPerfect">0</strong> 次</span>
+          </div>
+          <div class="stat-box stat-good">
+            <span class="stat-name">Good</span>
+            <span class="stat-val"><strong id="statGood">0</strong> 次</span>
+          </div>
+          <div class="stat-box stat-poor">
+            <span class="stat-name">Poor</span>
+            <span class="stat-val"><strong id="statPoor">0</strong> 次</span>
+          </div>
+          <div class="stat-box stat-miss">
+            <span class="stat-name">Miss</span>
+            <span class="stat-val"><strong id="statMiss">0</strong> 次</span>
+          </div>
+        </div>
+
+        <!-- Per-level compact summary (shown only in Official Mode Final Summary) -->
+        <div id="officialBreakdown" class="official-breakdown hidden" aria-label="各關打擊明細"></div>
+      </div>
+
+      <!-- Result Action Buttons (dynamically tailored per mode & stage) -->
+      <div class="result-actions" id="resultActions">
+        <button type="button" id="primaryResultBtn" class="btn-retry-big">再來一次！(ง •̀_•́)ง</button>
+        <button type="button" id="secondaryResultBtn" class="btn-next-level">前往正式回挑戰！ヽ(●´∀`●)ﾉ</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
